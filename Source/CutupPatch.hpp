@@ -38,17 +38,17 @@ DESCRIPTION:
 
 class CutupPatch : public PatchBase
 {
-  static constexpr IntPatchParameterDescription rate_vary_desc = { "rate vary", 0, 17, 1 };
+  static constexpr IntPatchParameterDescription rate_vary_desc = { "rate vary", 0, 17, 0 };
   static constexpr IntPatchParameterDescription slice_vary_desc = { "slice vary", 0, 8, 0 };
   static constexpr FloatPatchParameterDescription crush_vary_desc = { "crush vary", 0.f, 1.f, 0.f };
   static constexpr FloatPatchParameterDescription damp_vary_desc = { "damp vary", 0.f, 0.5f, 0.f };
-  static constexpr FloatPatchParameterDescription slice_len_desc = { "slice len", 0.f, 1.f, 0.f };
+  static constexpr FloatPatchParameterDescription cut_len_desc = { "slice loop len", 0.f, 1.f, 0.f };
   static constexpr OutputParameterDescription rand_a_desc = { "rand a", OutputParameterId::A };
   static constexpr OutputParameterDescription rand_b_desc = { "rand b", OutputParameterId::B };
 
   using binary_t  = vessl::binary_t;
+  using CutupProc = Cutup<float, 2>;
   using sample_t  = vessl::sample::frame<float, 2>;
-  using CutupProc = Cutup<sample_t>;
 
   // 4 seconds - one full bar at 60 bpm.
   static constexpr vessl::size_t cutup_buffer_size = 48000*4;
@@ -81,7 +81,7 @@ class CutupPatch : public PatchBase
     IntParameter   rate_vary;
     FloatParameter crush_vary;
     FloatParameter damp_vary;
-    FloatParameter slice_len_vary;
+    FloatParameter cut_len_vary;
   } pin_;
 
   struct
@@ -102,7 +102,7 @@ public:
     pin_.rate_vary = rate_vary_desc.registerParameter(this);
     pin_.crush_vary = crush_vary_desc.registerParameter(this);
     pin_.damp_vary = crush_vary_desc.registerParameter(this);
-    pin_.slice_len_vary = slice_len_desc.registerParameter(this);
+    pin_.cut_len_vary = cut_len_desc.registerParameter(this);
 
     pout_.random_a = OutputParameter(this, rand_a_desc);
     pout_.random_b = OutputParameter(this, rand_b_desc);
@@ -141,12 +141,12 @@ public:
   void processAudio(AudioBuffer& audio) override
   {
     int slice_vary = pin_.slice_vary.getValue();
-    int rate_vary = pin_.rate_vary.getValue();
-    int slice_min = vessl::math::max(0, slice_vary_desc.maxValue - slice_vary);
+    int slice_min = 1;
     int slice_max = slice_min + slice_vary;
+    int rate_vary = pin_.rate_vary.getValue();
     cutup_.slice_min() = slice_min;
     cutup_.slice_max() = slice_max;
-    cutup_.slice_vary() = pin_.slice_len_vary.getValue();
+    cutup_.cut_len_vary() = pin_.cut_len_vary.getValue();
     cutup_.rate_min() = 8 - rate_vary;
     cutup_.rate_max() = 8 + rate_vary;
     cutup_.crush_max() = pin_.crush_vary.getValue();
